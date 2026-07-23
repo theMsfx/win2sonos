@@ -44,6 +44,24 @@ Ohne `--device`/`--ip`: bei genau einem gefundenen Speaker wird dieser genommen,
 
 Laufzeit-Befehle: `v <0-100>` = Lautstärke, `p` = Pause/Weiter, `q` oder Ctrl+C = Beenden (stoppt den Speaker und hebt den Windows-Mute wieder auf).
 
+## Tray-App
+
+```
+win2sonos tray
+```
+
+Icon im System-Tray (grau = aus, grün = streamt, gelb = verbindet). Rechtsklick öffnet das Menü:
+
+- **Speaker** — Untermenü mit allen gefundenen Sonos-Geräten; Klick auf einen startet/wechselt den Stream dorthin, erneuter Klick auf den aktiven stoppt ihn.
+- **Speaker aktualisieren** — Discovery neu ausführen.
+- **Windows stummschalten** — Checkbox, steuert `--mute`-Verhalten.
+- **Mit Windows starten** — Checkbox, legt/entfernt den Autostart-Registry-Eintrag (`HKCU\...\Run`).
+- **Beenden** — stoppt den Stream, hebt den Mute auf, schließt die App.
+
+Der zuletzt genutzte Speaker wird gemerkt (`%LOCALAPPDATA%\win2sonos\config.json`) und beim nächsten Start der Tray-App automatisch wieder verbunden.
+
+Nutzt dieselbe Engine wie `start` — Konsolenfenster bleibt bewusst sichtbar (Debugbarkeit), kein `--noconsole`-Build.
+
 ## Firewall
 
 Der Sonos muss den PC auf dem Stream-Port erreichen. Falls beim Start eine Warnung kommt, in einer **Admin**-Konsole freigeben:
@@ -70,4 +88,4 @@ ruff check . && ruff format .   # Lint/Format
 pyinstaller --onefile --name win2sonos run.py   # exe bauen (dist\win2sonos.exe)
 ```
 
-Struktur: `capture.py` (WASAPI-Loopback + Silence-Taktgeber), `encoder.py` (ffmpeg), `server.py` (aiohttp `/stream.flac`), `sonos.py` (soco), `mute.py` (pycaw), `buffer.py` (Ringpuffer), `util.py` (LAN-IP, ffmpeg-Locator).
+Struktur: `capture.py` (WASAPI-Loopback + Silence-Taktgeber), `encoder.py` (ffmpeg), `server.py` (aiohttp `/stream.flac`), `sonos.py` (soco), `mute.py` (pycaw), `buffer.py` (Ringpuffer), `util.py` (LAN-IP, ffmpeg-Locator), `engine.py` (Capture→Encoder→Server→Sonos-Pipeline, von CLI und Tray genutzt), `tray.py` (pystray), `config.py`/`autostart.py` (Tray-Settings, Registry-Autostart).

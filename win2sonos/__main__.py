@@ -11,6 +11,12 @@ from . import capture as cap
 from . import sonos as sn
 from .engine import Engine
 
+# Frozen console defaults to the legacy codepage (cp1252), which can't encode
+# the arrows/umlauts in our help text and log output.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 app = typer.Typer(add_completion=False, help="Windows-System-Audio auf Sonos streamen.")
 log = logging.getLogger("win2sonos")
 
