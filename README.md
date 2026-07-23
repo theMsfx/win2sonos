@@ -1,0 +1,73 @@
+# win2sonos
+
+Streamt das komplette Windows-System-Audio (Browser, Spotify, Spiele, alles) in Echtzeit auf einen Sonos- oder IKEA-SYMFONISK-Speaker — Ersatz für TuneBlade/SWYH.
+
+## Funktionsweise
+
+WASAPI-Loopback nimmt das Default-Ausgabegerät auf → ffmpeg encodiert live (FLAC, optional MP3) → lokaler HTTP-Server (`:8901`) → Sonos spielt den Stream per UPnP/AVTransport ab.
+
+**Latenz: 2–5 Sekunden.** Für Musik und Podcasts gedacht — nicht für Video-Lippensync.
+
+## Installation
+
+Fertige exe: `dist\win2sonos.exe` — kein Python nötig. Beim ersten `start` wird ffmpeg automatisch heruntergeladen (~90 MB, gyan.dev, Checksumme wird geprüft) nach `%LOCALAPPDATA%\win2sonos\`.
+
+Aus dem Quellcode:
+
+```
+python -m venv .venv && .venv\Scripts\activate
+pip install -e .[dev]
+```
+
+## Benutzung
+
+```
+win2sonos list                     # Speaker im Netzwerk anzeigen
+win2sonos start --device Büro      # Streamen (Name-Substring reicht)
+win2sonos debug-capture --seconds 10 --out test.wav   # Capture-Test
+```
+
+`start`-Optionen:
+
+| Option | Default | Beschreibung |
+|---|---|---|
+| `--device <name>` | – | Speaker per Namens-Substring (case-insensitive) |
+| `--ip <addr>` | – | Speaker-IP direkt, ohne Discovery |
+| `--codec flac\|mp3` | `flac` | MP3 (`--bitrate 320`) für schwache WLANs |
+| `--volume 0-100` | – | Startlautstärke |
+| `--mute/--no-mute` | `--mute` | Windows-Ausgabe während des Streamings stummschalten |
+| `--port <n>` | `8901` | HTTP-Port |
+| `--buffer-ms <n>` | `200` | Capture-Puffer |
+| `--verbose` | aus | Debug-Logging |
+
+Ohne `--device`/`--ip`: bei genau einem gefundenen Speaker wird dieser genommen, bei mehreren gibt es eine Auswahl.
+
+Laufzeit-Befehle: `v <0-100>` = Lautstärke, `p` = Pause/Weiter, `q` oder Ctrl+C = Beenden (stoppt den Speaker und hebt den Windows-Mute wieder auf).
+
+## Firewall
+
+Der Sonos muss den PC auf dem Stream-Port erreichen. Falls beim Start eine Warnung kommt, in einer **Admin**-Konsole freigeben:
+
+```
+netsh advfirewall firewall add rule name="win2sonos" dir=in action=allow protocol=TCP localport=8901
+```
+
+## Grenzen & bekannte Punkte
+
+- **Latenz 2–5 s** — kein Video-Sync.
+- **Exclusive-Mode-Apps** (manche Audio-Player/Spiele) umgehen den Windows-Mixer → nichts zu capturen. Nicht lösbar.
+- **Mute-Verhalten:** Wird der Prozess hart beendet (Task-Manager), bleibt Windows stumm — in den Sound-Einstellungen manuell entmuten. `q`/Ctrl+C stellt den Zustand korrekt wieder her.
+- **Gerätewechsel:** Capture folgt dem Default-Ausgabegerät automatisch (kurzer Aussetzer beim Umschalten).
+- **Sonos-Gruppen:** Nicht aktiv unterstützt; spielt der Gruppen-Coordinator den Stream, verteilt Sonos ihn selbst an die Gruppe.
+- Sonos zeigt beim FLAC-Livestream eine sinnlose Laufzeit an — kosmetisch.
+- Stoppt jemand die Wiedergabe in der Sonos-App, versucht win2sonos einmal ein Re-Attach, danach beendet es sich.
+
+## Entwicklung
+
+```
+pytest                          # Tests
+ruff check . && ruff format .   # Lint/Format
+pyinstaller --onefile --name win2sonos run.py   # exe bauen (dist\win2sonos.exe)
+```
+
+Struktur: `capture.py` (WASAPI-Loopback + Silence-Taktgeber), `encoder.py` (ffmpeg), `server.py` (aiohttp `/stream.flac`), `sonos.py` (soco), `mute.py` (pycaw), `buffer.py` (Ringpuffer), `util.py` (LAN-IP, ffmpeg-Locator).
