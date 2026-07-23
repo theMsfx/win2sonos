@@ -75,6 +75,9 @@ def start(
     bitrate: int = typer.Option(320, "--bitrate"),
     volume: int | None = typer.Option(None, "--volume", min=0, max=100),
     buffer_ms: int = typer.Option(200, "--buffer-ms"),
+    mute: bool = typer.Option(
+        True, "--mute/--no-mute", help="Windows-Ausgabe während des Streamings stummschalten"
+    ),
     verbose: bool = typer.Option(False, "--verbose"),
 ) -> None:
     """Streaming starten: Capture → Encoder → HTTP → Sonos."""
@@ -104,7 +107,15 @@ def start(
     encoder.start()
     capture.start()
     sn.play(zone, pc_ip, port, volume=volume, codec=codec)
-    print(f"Streaming: http://{pc_ip}:{port}/stream → {zone.player_name}")
+    print(f"Streaming: http://{pc_ip}:{port}/stream.{codec} → {zone.player_name}")
+
+    muter = None
+    if mute:
+        from .mute import SystemMute
+
+        muter = SystemMute()
+        muter.mute()
+        print("Windows-Ausgabe stummgeschaltet (--no-mute zum Deaktivieren).")
 
     deadline = time.time() + 5
     while time.time() < deadline and server.client_count == 0:
@@ -174,6 +185,8 @@ def start(
     finally:
         stopping.set()
         print("\nStoppe ...")
+        if muter:
+            muter.restore()
         sn.stop(zone)
         capture.stop()
         encoder.stop()

@@ -9,6 +9,7 @@ dependencies = [
     "soco>=0.30",
     "typer>=0.12",
     "numpy>=1.26",
+    "pycaw>=20240210",
 ]
 
 [project.optional-dependencies]
