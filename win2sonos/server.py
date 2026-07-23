@@ -15,6 +15,10 @@ class StreamServer:
         self.content_type = content_type
         self.port = port
         self._clients: set[asyncio.Queue[bytes]] = set()
+        # FLAC clients need the stream header (fLaC + STREAMINFO); the encoder
+        # emits it exactly once, so cache the first chunks and replay on connect.
+        self._header = b""
+        self._header_size = 8192 if content_type == "audio/flac" else 0
         self._loop: asyncio.AbstractEventLoop | None = None
         self._runner: web.AppRunner | None = None
 
@@ -28,6 +32,8 @@ class StreamServer:
             self._loop.call_soon_threadsafe(self._fanout, chunk)
 
     def _fanout(self, chunk: bytes) -> None:
+        if len(self._header) < self._header_size:
+            self._header += chunk
         for q in self._clients:
             if q.qsize() >= MAX_CLIENT_QUEUE:
                 try:
@@ -48,6 +54,8 @@ class StreamServer:
         resp.enable_chunked_encoding()
         await resp.prepare(request)
         q: asyncio.Queue[bytes] = asyncio.Queue()
+        if self._header:
+            q.put_nowait(self._header)
         self._clients.add(q)
         try:
             while True:
@@ -62,6 +70,9 @@ class StreamServer:
         self._loop = asyncio.get_running_loop()
         app = web.Application()
         app.router.add_get("/stream", self._handle_stream)
+        # Sonos infers MIME from the path extension (UPnP error 714 otherwise)
+        app.router.add_get("/stream.flac", self._handle_stream)
+        app.router.add_get("/stream.mp3", self._handle_stream)
         self._runner = web.AppRunner(app, access_log=None, shutdown_timeout=1)
         await self._runner.setup()
         site = web.TCPSite(self._runner, "0.0.0.0", self.port)

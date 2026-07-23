@@ -103,7 +103,7 @@ def start(
 
     encoder.start()
     capture.start()
-    sn.play(zone, pc_ip, port, volume=volume)
+    sn.play(zone, pc_ip, port, volume=volume, codec=codec)
     print(f"Streaming: http://{pc_ip}:{port}/stream → {zone.player_name}")
 
     deadline = time.time() + 5
@@ -136,7 +136,7 @@ def start(
                     stopping.set()
                     return
                 print("Sonos unerwartet gestoppt — versuche Re-Attach ...")
-                reattached = sn.reattach(zone, pc_ip, port)
+                reattached = sn.reattach(zone, pc_ip, port, codec=codec)
                 if not reattached:
                     print("Re-Attach fehlgeschlagen — beende.")
                     stopping.set()

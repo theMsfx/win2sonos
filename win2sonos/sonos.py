@@ -39,27 +39,34 @@ def pick_device(device: str | None, ip: str | None) -> soco.SoCo:
             return zones[int(choice) - 1]
 
 
-def stream_url(pc_ip: str, port: int) -> str:
-    return f"http://{pc_ip}:{port}/stream?ts={int(time.time())}"  # ts busts Sonos URI cache
+def stream_url(pc_ip: str, port: int, codec: str = "flac") -> str:
+    # extension lets Sonos infer the MIME type; ts busts its URI cache
+    return f"http://{pc_ip}:{port}/stream.{codec}?ts={int(time.time())}"
 
 
-def play(zone: soco.SoCo, pc_ip: str, port: int, volume: int | None = None) -> None:
+def play(
+    zone: soco.SoCo, pc_ip: str, port: int, volume: int | None = None, codec: str = "flac"
+) -> None:
     if volume is not None:
         zone.volume = volume
-    url = stream_url(pc_ip, port)
+    url = stream_url(pc_ip, port, codec)
     log.info("sonos: play_uri %s on %r", url, zone.player_name)
-    zone.play_uri(url, title="win2sonos", force_radio=True)
+    # force_radio rewrites to x-rincon-mp3radio:// which only decodes MP3;
+    # FLAC must go as plain http URI.
+    zone.play_uri(url, title="win2sonos", force_radio=(codec == "mp3"))
 
 
 def transport_state(zone: soco.SoCo) -> str:
     return zone.get_current_transport_info().get("current_transport_state", "UNKNOWN")
 
 
-def reattach(zone: soco.SoCo, pc_ip: str, port: int, attempts: int = 3) -> bool:
+def reattach(
+    zone: soco.SoCo, pc_ip: str, port: int, attempts: int = 3, codec: str = "flac"
+) -> bool:
     delay = 1.0
     for i in range(attempts):
         try:
-            play(zone, pc_ip, port)
+            play(zone, pc_ip, port, codec=codec)
             return True
         except Exception as exc:
             log.warning("sonos: re-attach %d/%d failed: %s", i + 1, attempts, exc)
