@@ -1,9 +1,7 @@
 """win2sonos CLI: Windows-System-Audio auf Sonos/SYMFONISK streamen."""
 
-import asyncio
 import logging
 import sys
-import threading
 import time
 import wave
 
@@ -11,9 +9,7 @@ import typer
 
 from . import capture as cap
 from . import sonos as sn
-from . import util
-from .encoder import Encoder
-from .server import StreamServer
+from .engine import Engine
 
 app = typer.Typer(add_completion=False, help="Windows-System-Audio auf Sonos streamen.")
 log = logging.getLogger("win2sonos")
@@ -88,79 +84,35 @@ def start(
 
     zone = sn.pick_device(device, ip)
     print(f"Ziel: {zone.player_name} ({zone.ip_address})")
-    pc_ip = util.get_lan_ip(zone.ip_address)
-    ffmpeg = util.find_ffmpeg()
-    log.debug("ffmpeg: %s", util.ffmpeg_version(ffmpeg))
 
-    server = StreamServer("audio/flac" if codec == "flac" else "audio/mpeg", port)
-    encoder = Encoder(ffmpeg, codec=codec, bitrate=bitrate, sink=server.push)
-    capture = cap.LoopbackCapture(sink=encoder.feed, buffer_ms=buffer_ms)
+    def on_event(kind: str, message: str) -> None:
+        if kind == "started":
+            print(f"Streaming: http://{engine._pc_ip}:{port}/stream.{codec} → {message}")
+            if mute:
+                print("Windows-Ausgabe stummgeschaltet (--no-mute zum Deaktivieren).")
+        elif kind in ("warning", "error"):
+            print(message)
 
-    loop = asyncio.new_event_loop()
-    threading.Thread(target=loop.run_forever, daemon=True, name="aiohttp").start()
-    asyncio.run_coroutine_threadsafe(server.start(), loop).result(timeout=10)
-
-    if not util.port_reachable(pc_ip, port):
-        print(util.firewall_hint(port))
-        raise typer.Exit(1)
-
-    encoder.start()
-    capture.start()
-    sn.play(zone, pc_ip, port, volume=volume, codec=codec)
-    print(f"Streaming: http://{pc_ip}:{port}/stream.{codec} → {zone.player_name}")
-
-    muter = None
-    if mute:
-        from .mute import SystemMute
-
-        muter = SystemMute()
-        muter.mute()
-        print("Windows-Ausgabe stummgeschaltet (--no-mute zum Deaktivieren).")
+    engine = Engine(
+        codec=codec, bitrate=bitrate, port=port, buffer_ms=buffer_ms, mute=mute, on_event=on_event
+    )
+    engine.start(zone, volume=volume)
 
     deadline = time.time() + 5
-    while time.time() < deadline and server.client_count == 0:
+    while time.time() < deadline and (not engine._server or engine._server.client_count == 0):
         time.sleep(0.2)
-    if server.client_count == 0:
+    if not engine._server or engine._server.client_count == 0:
         print("WARNUNG: Sonos hat den Stream nach 5 s nicht abgerufen.")
-        print(util.firewall_hint(port))
 
-    stopping = threading.Event()
-
-    def watchdog() -> None:
-        reattached = False
-        while not stopping.wait(10):
-            try:
-                state = sn.transport_state(zone)
-            except Exception as exc:
-                log.warning("watchdog: Statusabfrage fehlgeschlagen: %s", exc)
-                continue
-            log.debug(
-                "watchdog: transport=%s clients=%d enc_in=%d enc_out=%d",
-                state,
-                server.client_count,
-                encoder.bytes_in,
-                encoder.bytes_out,
-            )
-            if state == "STOPPED":
-                if reattached:
-                    print("Sonos erneut gestoppt — beende.")
-                    stopping.set()
-                    return
-                print("Sonos unerwartet gestoppt — versuche Re-Attach ...")
-                reattached = sn.reattach(zone, pc_ip, port, codec=codec)
-                if not reattached:
-                    print("Re-Attach fehlgeschlagen — beende.")
-                    stopping.set()
-
-    threading.Thread(target=watchdog, daemon=True, name="watchdog").start()
     print("Befehle: v <0-100> = Volume, p = Pause/Resume, q = Beenden (oder Ctrl+C)")
 
     try:
-        while not stopping.is_set():
+        while engine.state == "streaming":
             try:
                 line = input("> ").strip().lower()
             except EOFError:
-                stopping.wait()
+                while engine.state == "streaming":
+                    time.sleep(1)
                 break
             if line == "q":
                 break
@@ -183,16 +135,18 @@ def start(
     except KeyboardInterrupt:
         pass
     finally:
-        stopping.set()
         print("\nStoppe ...")
-        if muter:
-            muter.restore()
-        sn.stop(zone)
-        capture.stop()
-        encoder.stop()
-        asyncio.run_coroutine_threadsafe(server.stop(), loop).result(timeout=5)
-        loop.call_soon_threadsafe(loop.stop)
+        engine.stop()
         print("Beendet.")
+
+
+@app.command("tray")
+def tray() -> None:
+    """Als Tray-Icon laufen: Klick auf Speaker schaltet Streaming um."""
+    _setup_logging(False)
+    from .tray import main as tray_main
+
+    tray_main()
 
 
 if __name__ == "__main__":
