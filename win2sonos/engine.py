@@ -151,3 +151,9 @@ class Engine:
                     self.on_event("error", "Re-Attach fehlgeschlagen — Stream beendet.")
                     self.stop()
                     return
+            elif reattached:
+                # Stream recovered and has been healthy for a full cycle — the
+                # one-shot reattach budget refills so a later, unrelated drop
+                # (e.g. a brief Wi-Fi hiccup hours later) gets its own retry
+                # instead of being killed by a reattach used up long before.
+                reattached = False
