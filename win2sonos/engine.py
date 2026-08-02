@@ -53,7 +53,7 @@ class Engine:
         """Start streaming to `zone`. Raises on failure; safe to call again after stop()."""
         with self._lock:
             if self.zone:
-                raise RuntimeError("Engine läuft bereits — erst stop() aufrufen.")
+                raise RuntimeError("Engine is already running -- call stop() first.")
             pc_ip = util.get_lan_ip(zone.ip_address)
             ffmpeg = util.find_ffmpeg()
 
@@ -130,7 +130,7 @@ class Engine:
             try:
                 state = sn.transport_state(zone)
             except Exception as exc:
-                log.warning("watchdog: Statusabfrage fehlgeschlagen: %s", exc)
+                log.warning("watchdog: status query failed: %s", exc)
                 continue
             if self._server and self._encoder:
                 log.debug(
@@ -142,13 +142,13 @@ class Engine:
                 )
             if state == "STOPPED":
                 if reattached:
-                    self.on_event("error", "Sonos erneut gestoppt — Stream beendet.")
+                    self.on_event("error", "Sonos stopped again -- stream ended.")
                     self.stop()
                     return
-                self.on_event("warning", "Sonos unerwartet gestoppt — versuche Re-Attach ...")
+                self.on_event("warning", "Sonos stopped unexpectedly -- attempting re-attach ...")
                 reattached = sn.reattach(zone, self._pc_ip, self.port, codec=self.codec)
                 if not reattached:
-                    self.on_event("error", "Re-Attach fehlgeschlagen — Stream beendet.")
+                    self.on_event("error", "Re-attach failed -- stream ended.")
                     self.stop()
                     return
             elif reattached:

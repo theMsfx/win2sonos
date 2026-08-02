@@ -24,7 +24,7 @@ class SystemMute:
         try:
             from pycaw.pycaw import AudioUtilities  # COM init happens in this thread
         except Exception as exc:
-            log.warning("mute: pycaw nicht verfügbar: %s", exc)
+            log.warning("mute: pycaw not available: %s", exc)
             return
         while True:
             cmd = self._cmds.get()
@@ -35,9 +35,9 @@ class SystemMute:
                 if self._prev is None:
                     self._prev = bool(vol.GetMute())
                 vol.SetMute(1 if cmd else int(self._prev), None)
-                log.info("mute: Windows-Ausgabe %s", "stumm" if cmd else "wiederhergestellt")
+                log.info("mute: Windows output %s", "muted" if cmd else "restored")
             except Exception as exc:
-                log.warning("mute: fehlgeschlagen: %s", exc)
+                log.warning("mute: failed: %s", exc)
 
     def mute(self) -> None:
         self._cmds.put(True)

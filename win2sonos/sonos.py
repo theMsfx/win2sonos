@@ -18,23 +18,23 @@ def pick_device(device: str | None, ip: str | None) -> soco.SoCo:
         return soco.SoCo(ip)
     zones = discover()
     if not zones:
-        raise RuntimeError("Keine Sonos-Speaker gefunden (SSDP-Discovery leer).")
+        raise RuntimeError("No Sonos speakers found (SSDP discovery came back empty).")
     if device:
         matches = [z for z in zones if device.lower() in z.player_name.lower()]
         if not matches:
             names = ", ".join(z.player_name for z in zones)
-            raise RuntimeError(f"Kein Speaker passt zu '{device}'. Gefunden: {names}")
+            raise RuntimeError(f"No speaker matches '{device}'. Found: {names}")
         if len(matches) > 1:
             names = ", ".join(z.player_name for z in matches)
-            raise RuntimeError(f"'{device}' ist mehrdeutig: {names}")
+            raise RuntimeError(f"'{device}' is ambiguous: {names}")
         return matches[0]
     if len(zones) == 1:
         return zones[0]
-    print("Mehrere Speaker gefunden:")
+    print("Multiple speakers found:")
     for i, z in enumerate(zones, 1):
         print(f"  {i}) {z.player_name} ({z.ip_address})")
     while True:
-        choice = input("Nummer wählen: ").strip()
+        choice = input("Choose number: ").strip()
         if choice.isdigit() and 1 <= int(choice) <= len(zones):
             return zones[int(choice) - 1]
 

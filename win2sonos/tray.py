@@ -31,7 +31,7 @@ class TrayApp:
         self._zones: list[soco.SoCo] = []
         self._busy = False
         self._icon = pystray.Icon(
-            "win2sonos", _icon_image(GRAY), "win2sonos — aus", menu=self._build_menu()
+            "win2sonos", _icon_image(GRAY), "win2sonos - off", menu=self._build_menu()
         )
 
     def _build_menu(self) -> pystray.Menu:
@@ -46,21 +46,21 @@ class TrayApp:
             for z in self._zones
         ]
         if not speaker_items:
-            speaker_items = [pystray.MenuItem("(keine Speaker gefunden)", None, enabled=False)]
+            speaker_items = [pystray.MenuItem("(no speakers found)", None, enabled=False)]
         return pystray.Menu(
             pystray.MenuItem("Speaker", pystray.Menu(*speaker_items)),
-            pystray.MenuItem("Speaker aktualisieren", self._refresh_zones),
+            pystray.MenuItem("Refresh speakers", self._refresh_zones),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(
-                "Windows stummschalten", self._toggle_mute, checked=lambda item: self._cfg["mute"]
+                "Mute Windows", self._toggle_mute, checked=lambda item: self._cfg["mute"]
             ),
             pystray.MenuItem(
-                "Mit Windows starten",
+                "Start with Windows",
                 self._toggle_autostart,
                 checked=lambda item: autostart.is_enabled(),
             ),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Beenden", self._quit),
+            pystray.MenuItem("Quit", self._quit),
         )
 
     def _refresh_menu(self) -> None:
@@ -72,11 +72,11 @@ class TrayApp:
 
     def _on_engine_event(self, kind: str, message: str) -> None:
         if kind == "started":
-            self._set_icon(GREEN, f"win2sonos → {message}")
+            self._set_icon(GREEN, f"win2sonos -> {message}")
         elif kind == "stopped":
-            self._set_icon(GRAY, "win2sonos — aus")
+            self._set_icon(GRAY, "win2sonos - off")
         elif kind == "error":
-            self._set_icon(GRAY, "win2sonos — Fehler")
+            self._set_icon(GRAY, "win2sonos - error")
             self._icon.notify(message, "win2sonos")
         elif kind == "warning":
             self._icon.notify(message, "win2sonos")
@@ -103,7 +103,7 @@ class TrayApp:
     def _start_stream(self, zone: soco.SoCo) -> None:
         def work() -> None:
             self._busy = True
-            self._set_icon(BUSY, f"win2sonos — verbinde zu {zone.player_name} ...")
+            self._set_icon(BUSY, f"win2sonos - connecting to {zone.player_name} ...")
             try:
                 if self.engine.zone:
                     self.engine.stop()
@@ -111,9 +111,9 @@ class TrayApp:
                 self._cfg["last_device"] = zone.player_name
                 config.save(self._cfg)
             except Exception as exc:
-                log.warning("tray: Start fehlgeschlagen: %s", exc)
-                self._set_icon(GRAY, "win2sonos — Fehler")
-                self._icon.notify(str(exc), "win2sonos: Start fehlgeschlagen")
+                log.warning("tray: start failed: %s", exc)
+                self._set_icon(GRAY, "win2sonos - error")
+                self._icon.notify(str(exc), "win2sonos: start failed")
             finally:
                 self._busy = False
                 self._refresh_menu()

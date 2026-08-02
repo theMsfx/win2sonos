@@ -22,7 +22,7 @@ def load() -> dict:
     try:
         return json.loads(p.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError) as exc:
-        log.warning("config: konnte %s nicht lesen: %s", p, exc)
+        log.warning("config: failed to read %s: %s", p, exc)
         return {"last_device": None, "mute": True, "autostart": False}
 
 

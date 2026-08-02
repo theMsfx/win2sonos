@@ -1,4 +1,4 @@
-"""win2sonos CLI: Windows-System-Audio auf Sonos/SYMFONISK streamen."""
+"""win2sonos CLI: stream Windows system audio to Sonos/SYMFONISK."""
 
 import logging
 import sys
@@ -9,6 +9,7 @@ import typer
 
 from . import capture as cap
 from . import sonos as sn
+from . import __version__
 from .engine import Engine
 
 # Frozen console defaults to the legacy codepage (cp1252), which can't encode
@@ -17,8 +18,23 @@ for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
         _stream.reconfigure(encoding="utf-8", errors="replace")
 
-app = typer.Typer(add_completion=False, help="Windows-System-Audio auf Sonos streamen.")
+app = typer.Typer(add_completion=False, help="Stream Windows system audio to Sonos.")
 log = logging.getLogger("win2sonos")
+
+
+def _version_callback(value: bool) -> None:
+    if value:
+        print(f"win2sonos {__version__}")
+        raise typer.Exit()
+
+
+@app.callback()
+def _main(
+    version: bool = typer.Option(
+        False, "--version", callback=_version_callback, is_eager=True, help="Show version and exit."
+    ),
+) -> None:
+    pass
 
 
 def _setup_logging(verbose: bool) -> None:
@@ -33,11 +49,11 @@ def _setup_logging(verbose: bool) -> None:
 
 @app.command("list")
 def list_devices() -> None:
-    """Sonos-Speaker im Netzwerk auflisten."""
+    """List Sonos speakers on the network."""
     _setup_logging(False)
     zones = sn.discover()
     if not zones:
-        print("Keine Sonos-Speaker gefunden.")
+        print("No Sonos speakers found.")
         raise typer.Exit(1)
     for z in zones:
         print(f"{z.player_name}  ip={z.ip_address}  model={z.speaker_info.get('model_name', '?')}")
@@ -49,12 +65,12 @@ def debug_capture(
     out: str = typer.Option("test.wav", "--out"),
     verbose: bool = typer.Option(False, "--verbose"),
 ) -> None:
-    """System-Audio N Sekunden als WAV aufnehmen (Capture-Test, M1)."""
+    """Record N seconds of system audio to WAV (capture test, M1)."""
     _setup_logging(verbose)
     chunks: list[bytes] = []
     c = cap.LoopbackCapture(sink=chunks.append)
     c.start()
-    print(f"Aufnahme läuft: {seconds} s ...")
+    print(f"Recording: {seconds} s ...")
     time.sleep(seconds)
     c.stop()
     with wave.open(out, "wb") as wf:
@@ -63,39 +79,37 @@ def debug_capture(
         wf.setframerate(cap.SAMPLERATE)
         wf.writeframes(b"".join(chunks))
     print(
-        f"OK: {out} geschrieben ({c.frames_captured} Frames captured, "
-        f"{c.frames_padded} Frames Silence-Padding)"
+        f"OK: wrote {out} ({c.frames_captured} frames captured, "
+        f"{c.frames_padded} frames silence-padded)"
     )
 
 
 @app.command("start")
 def start(
-    device: str | None = typer.Option(None, "--device", help="Name-Substring"),
-    ip: str | None = typer.Option(None, "--ip", help="Sonos-IP direkt"),
+    device: str | None = typer.Option(None, "--device", help="Name substring"),
+    ip: str | None = typer.Option(None, "--ip", help="Sonos IP directly"),
     port: int = typer.Option(8901, "--port"),
     codec: str = typer.Option("flac", "--codec", help="flac|mp3"),
     bitrate: int = typer.Option(320, "--bitrate"),
     volume: int | None = typer.Option(None, "--volume", min=0, max=100),
     buffer_ms: int = typer.Option(200, "--buffer-ms"),
-    mute: bool = typer.Option(
-        True, "--mute/--no-mute", help="Windows-Ausgabe während des Streamings stummschalten"
-    ),
+    mute: bool = typer.Option(True, "--mute/--no-mute", help="Mute Windows output while streaming"),
     verbose: bool = typer.Option(False, "--verbose"),
 ) -> None:
-    """Streaming starten: Capture → Encoder → HTTP → Sonos."""
+    """Start streaming: capture -> encoder -> HTTP -> Sonos."""
     _setup_logging(verbose)
     if codec not in ("flac", "mp3"):
-        print("Codec muss flac oder mp3 sein.")
+        print("Codec must be flac or mp3.")
         raise typer.Exit(2)
 
     zone = sn.pick_device(device, ip)
-    print(f"Ziel: {zone.player_name} ({zone.ip_address})")
+    print(f"Target: {zone.player_name} ({zone.ip_address})")
 
     def on_event(kind: str, message: str) -> None:
         if kind == "started":
-            print(f"Streaming: http://{engine._pc_ip}:{port}/stream.{codec} → {message}")
+            print(f"Streaming: http://{engine._pc_ip}:{port}/stream.{codec} -> {message}")
             if mute:
-                print("Windows-Ausgabe stummgeschaltet (--no-mute zum Deaktivieren).")
+                print("Windows output muted (--no-mute to disable).")
         elif kind in ("warning", "error"):
             print(message)
 
@@ -108,9 +122,9 @@ def start(
     while time.time() < deadline and (not engine._server or engine._server.client_count == 0):
         time.sleep(0.2)
     if not engine._server or engine._server.client_count == 0:
-        print("WARNUNG: Sonos hat den Stream nach 5 s nicht abgerufen.")
+        print("WARNING: Sonos hasn't pulled the stream after 5 s.")
 
-    print("Befehle: v <0-100> = Volume, p = Pause/Resume, q = Beenden (oder Ctrl+C)")
+    print("Commands: v <0-100> = volume, p = pause/resume, q = quit (or Ctrl+C)")
 
     try:
         while engine.state == "streaming":
@@ -126,29 +140,29 @@ def start(
                 try:
                     if sn.transport_state(zone) == "PLAYING":
                         zone.pause()
-                        print("Pause.")
+                        print("Paused.")
                     else:
                         zone.play()
-                        print("Weiter.")
+                        print("Resumed.")
                 except Exception as exc:
-                    print(f"Fehler: {exc}")
+                    print(f"Error: {exc}")
             elif line.startswith("v "):
                 try:
                     zone.volume = max(0, min(100, int(line[2:])))
                     print(f"Volume: {zone.volume}")
                 except ValueError:
-                    print("Nutzung: v <0-100>")
+                    print("Usage: v <0-100>")
     except KeyboardInterrupt:
         pass
     finally:
-        print("\nStoppe ...")
+        print("\nStopping ...")
         engine.stop()
-        print("Beendet.")
+        print("Stopped.")
 
 
 @app.command("tray")
 def tray() -> None:
-    """Als Tray-Icon laufen: Klick auf Speaker schaltet Streaming um."""
+    """Run as a tray icon: click a speaker to toggle streaming."""
     _setup_logging(False)
     from .tray import main as tray_main
 

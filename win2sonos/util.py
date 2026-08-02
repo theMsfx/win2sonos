@@ -53,20 +53,20 @@ def download_ffmpeg() -> str:
     """Download gyan.dev release-essentials build, verify sha256, extract ffmpeg.exe."""
     dest = _app_dir() / "ffmpeg.exe"
     zip_path = _app_dir() / "ffmpeg.zip"
-    log.info("ffmpeg nicht gefunden — lade herunter (%s)", FFMPEG_ZIP_URL)
-    print("ffmpeg wird heruntergeladen (einmalig, ~90 MB) ...")
+    log.info("ffmpeg not found -- downloading (%s)", FFMPEG_ZIP_URL)
+    print("Downloading ffmpeg (one-time, ~90 MB) ...")
     urllib.request.urlretrieve(FFMPEG_ZIP_URL, zip_path)
     expected = urllib.request.urlopen(FFMPEG_ZIP_URL + ".sha256").read().decode().split()[0]
     actual = hashlib.sha256(zip_path.read_bytes()).hexdigest()
     if actual.lower() != expected.lower():
         zip_path.unlink()
-        raise RuntimeError(f"ffmpeg-Download: Checksumme falsch ({actual} != {expected})")
+        raise RuntimeError(f"ffmpeg download: checksum mismatch ({actual} != {expected})")
     with zipfile.ZipFile(zip_path) as zf:
         member = next(n for n in zf.namelist() if n.endswith("/bin/ffmpeg.exe"))
         with zf.open(member) as src, open(dest, "wb") as out:
             shutil.copyfileobj(src, out)
     zip_path.unlink()
-    log.info("ffmpeg installiert: %s", dest)
+    log.info("ffmpeg installed: %s", dest)
     return str(dest)
 
 
@@ -80,7 +80,7 @@ def port_reachable(host: str, port: int, timeout: float = 2.0) -> bool:
 
 def firewall_hint(port: int) -> str:
     return (
-        f"Windows-Firewall blockiert vermutlich Port {port}. Freigeben mit (Admin-Konsole):\n"
+        f"The Windows firewall is likely blocking port {port}. Allow it (admin console):\n"
         f'  netsh advfirewall firewall add rule name="win2sonos" '
         f"dir=in action=allow protocol=TCP localport={port}"
     )
