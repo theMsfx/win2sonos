@@ -1,6 +1,11 @@
-﻿.venv/
-__pycache__/
+﻿.claude/
+.venv/
 *.egg-info/
+*.wav
+__pycache__/
 build/
 dist/
-*.wav
+Learning.md
+SPEC.md
+TODO.md
+Tasks.md
