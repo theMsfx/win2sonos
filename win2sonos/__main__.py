@@ -45,6 +45,10 @@ def _setup_logging(verbose: bool) -> None:
     )
     if not verbose:
         logging.getLogger("soco").setLevel(logging.WARNING)
+    print(
+        f"{time.strftime('%H:%M:%S')} INFO    win2sonos {__version__} - "
+        "https://github.com/theMsfx/Win2Sonos"
+    )
 
 
 @app.command("list")
