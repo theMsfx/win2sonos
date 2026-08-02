@@ -2,11 +2,27 @@
 
 Streamt das komplette Windows-System-Audio (Browser, Spotify, Spiele, alles) in Echtzeit auf einen Sonos- oder IKEA-SYMFONISK-Speaker — Ersatz für TuneBlade/SWYH.
 
+## Unterstützung
+
+Läuft der Stream bei dir stabiler als deine WLAN-Verbindung zum Nachbarn? Dann darf gerne ein virtueller Kaffee ⚡ durch die Leitung fließen — 100 % latenzfrei, garantiert ohne Silence-Padding:
+
+☕ [buymeacoffee.com/themsfx](https://buymeacoffee.com/themsfx) · 💛 [ko-fi.com/themsfx](https://ko-fi.com/themsfx)
+
 ## Funktionsweise
 
 WASAPI-Loopback nimmt das Default-Ausgabegerät auf → ffmpeg encodiert live (FLAC, optional MP3) → lokaler HTTP-Server (`:8901`) → Sonos spielt den Stream per UPnP/AVTransport ab.
 
 **Latenz: 2–5 Sekunden.** Für Musik und Podcasts gedacht — nicht für Video-Lippensync.
+
+## exe selbst bauen
+
+```
+python -m venv .venv && .venv\Scripts\activate
+pip install -e .[dev]
+pyinstaller --onefile --name win2sonos run.py
+```
+
+Ergebnis: `dist\win2sonos.exe`, ~35 MB, kein Python auf dem Zielsystem nötig. ffmpeg wird nicht mit eingebettet — lädt sich beim ersten `start` automatisch nach (siehe unten).
 
 ## Installation
 
