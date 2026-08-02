@@ -107,3 +107,7 @@ pyinstaller --onefile --name win2sonos run.py   # exe bauen (dist\win2sonos.exe)
 ```
 
 Struktur: `capture.py` (WASAPI-Loopback + Silence-Taktgeber), `encoder.py` (ffmpeg), `server.py` (aiohttp `/stream.flac`), `sonos.py` (soco), `mute.py` (pycaw), `buffer.py` (Ringpuffer), `util.py` (LAN-IP, ffmpeg-Locator), `engine.py` (Capture→Encoder→Server→Sonos-Pipeline, von CLI und Tray genutzt), `tray.py` (pystray), `config.py`/`autostart.py` (Tray-Settings, Registry-Autostart).
+
+## Lizenz
+
+MIT — siehe [LICENSE](LICENSE).
