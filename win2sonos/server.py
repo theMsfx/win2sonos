@@ -60,7 +60,7 @@ class StreamServer:
         try:
             while True:
                 await resp.write(await q.get())
-        except (ConnectionResetError, asyncio.CancelledError, Exception) as exc:
+        except Exception as exc:
             log.info("server: client disconnected: %s (%s)", request.remote, type(exc).__name__)
         finally:
             self._clients.discard(q)

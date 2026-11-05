@@ -1,11 +1,16 @@
 """ffmpeg subprocess: raw PCM s16le 48k stereo in -> FLAC/MP3 stream out."""
 
 import logging
+import queue
 import subprocess
 import threading
 from collections.abc import Callable
 
 log = logging.getLogger(__name__)
+
+# ~500ms of 10ms blocks. Bounds memory if ffmpeg stalls; feed() must never
+# block the real-time capture pacer thread that calls it.
+FEED_QUEUE_SIZE = 50
 
 
 class Encoder:
@@ -41,8 +46,12 @@ class Encoder:
         ]
         self._sink = sink or (lambda _: None)
         self._proc: subprocess.Popen | None = None
+        self._feed_queue: queue.Queue[bytes | None] = queue.Queue(maxsize=FEED_QUEUE_SIZE)
+        self._write_thread: threading.Thread | None = None
+        self._read_thread: threading.Thread | None = None
         self.bytes_in = 0
         self.bytes_out = 0
+        self.feed_drops = 0
 
     def start(self) -> None:
         self._proc = subprocess.Popen(
@@ -52,15 +61,41 @@ class Encoder:
             stderr=subprocess.DEVNULL,
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
-        threading.Thread(target=self._read_loop, daemon=True, name="encoder-read").start()
+        self._read_thread = threading.Thread(
+            target=self._read_loop, daemon=True, name="encoder-read"
+        )
+        self._read_thread.start()
+        self._write_thread = threading.Thread(
+            target=self._write_loop, daemon=True, name="encoder-write"
+        )
+        self._write_thread.start()
 
     def feed(self, pcm: bytes) -> None:
-        if self._proc and self._proc.stdin:
+        """Queue PCM for the writer thread. Never blocks -- drops oldest on overflow
+        so a stalled ffmpeg can't freeze the real-time capture pacer that calls this."""
+        try:
+            self._feed_queue.put_nowait(pcm)
+        except queue.Full:
+            try:
+                self._feed_queue.get_nowait()
+            except queue.Empty:
+                pass
+            self._feed_queue.put_nowait(pcm)
+            self.feed_drops += 1
+
+    def _write_loop(self) -> None:
+        assert self._proc and self._proc.stdin
+        while True:
+            pcm = self._feed_queue.get()
+            if pcm is None:
+                return
             try:
                 self._proc.stdin.write(pcm)
+                self._proc.stdin.flush()
                 self.bytes_in += len(pcm)
             except (BrokenPipeError, OSError):
                 log.error("encoder: ffmpeg pipe broken")
+                return
 
     def _read_loop(self) -> None:
         assert self._proc and self._proc.stdout
@@ -72,6 +107,9 @@ class Encoder:
             self._sink(chunk)
 
     def stop(self) -> None:
+        self._feed_queue.put(None)
+        if self._write_thread:
+            self._write_thread.join(timeout=2)
         if self._proc:
             try:
                 if self._proc.stdin:
@@ -80,3 +118,5 @@ class Encoder:
                 self._proc.wait(timeout=3)
             except Exception:
                 self._proc.kill()
+        if self._read_thread:
+            self._read_thread.join(timeout=2)

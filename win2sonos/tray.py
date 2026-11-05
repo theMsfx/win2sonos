@@ -2,6 +2,7 @@
 
 import logging
 import threading
+import time
 
 import pystray
 import soco
@@ -152,7 +153,7 @@ class TrayApp:
                 for _ in range(20):  # wait up to ~4s for discovery
                     if self._zones:
                         break
-                    threading.Event().wait(0.2)
+                    time.sleep(0.2)
                 match = next(
                     (z for z in self._zones if z.player_name == self._cfg["last_device"]), None
                 )

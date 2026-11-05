@@ -86,8 +86,7 @@ class LoopbackCapture:
                 time.sleep(delay)
             else:
                 next_tick = time.monotonic()  # fell behind; resync
-            before = len(self._ring)
-            block = self._ring.read(BLOCK_BYTES)
-            if before < BLOCK_BYTES:
-                self.frames_padded += (BLOCK_BYTES - before) // BYTES_PER_FRAME
+            block, shortfall = self._ring.read_with_shortfall(BLOCK_BYTES)
+            if shortfall:
+                self.frames_padded += shortfall // BYTES_PER_FRAME
             self._sink(block)
