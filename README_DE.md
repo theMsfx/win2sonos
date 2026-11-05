@@ -7,7 +7,7 @@ Streamt das komplette Windows-System-Audio (Browser, Spotify, Spiele, alles) in 
 ## Schnellstart
 
 1. **Herunterladen:** `win2sonos.exe` von der [Releases-Seite](https://github.com/theMsfx/Win2Sonos/releases). Keine Installation, kein Python nötig.
-2. **Doppelklicken.** Im Infobereich der Taskleiste (unten rechts, evtl. hinter dem `^`-Pfeil) erscheint ein Lautsprecher-Symbol.
+2. **Doppelklicken.** Im Infobereich der Taskleiste (unten rechts) erscheint ein Lautsprecher-Symbol. Windows versteckt neue Symbole oft hinter dem `^`-Pfeil neben der Uhr; beim ersten Start weist eine Benachrichtigung darauf hin.
 3. **Rechtsklick** auf das Symbol → **Speaker** → Lautsprecher wählen. Das Symbol wird grün, der PC-Sound läuft jetzt über den Sonos.
 4. Beim nächsten Mal genügt ein **Linksklick** auf das Symbol, um den Stream zum zuletzt genutzten Lautsprecher ein-/auszuschalten.
 

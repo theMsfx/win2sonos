@@ -80,3 +80,29 @@ def test_recover_stale_discards_corrupt_state(tmp_path, monkeypatch):
     state.write_text("not json", encoding="utf-8")
     assert mute.recover_stale() is False
     assert not state.exists()
+
+
+def test_first_start_hint_shown_once(tmp_path, monkeypatch):
+    from win2sonos import config
+    from win2sonos.tray import TrayApp
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+
+    class FakeIcon:
+        visible = False
+
+        def __init__(self):
+            self.notes = []
+
+        def notify(self, message, title):
+            self.notes.append(message)
+
+    icon = FakeIcon()
+    TrayApp()._on_ready(icon)
+    assert icon.visible is True
+    assert len(icon.notes) == 1 and "^" in icon.notes[0]
+    assert config.load()["hint_shown"] is True
+
+    again = FakeIcon()
+    TrayApp()._on_ready(again)
+    assert again.notes == []

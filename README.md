@@ -7,7 +7,7 @@ Streams your entire Windows system audio (browser, Spotify, games, everything) i
 ## Quick start
 
 1. **Download** `win2sonos.exe` from the [Releases page](https://github.com/theMsfx/Win2Sonos/releases). No installation, no Python needed.
-2. **Double-click** it. A speaker icon appears in the system tray (bottom right, maybe behind the `^` arrow).
+2. **Double-click** it. A speaker icon appears in the system tray (bottom right). Windows often hides new icons behind the `^` arrow next to the clock; on the first start, a notification tells you so.
 3. **Right-click** the icon → **Speaker** → pick your speaker. The icon turns green and your PC's sound now plays on the Sonos.
 4. Next time, a simple **left-click** on the icon toggles the stream on/off for your last speaker.
 

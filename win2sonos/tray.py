@@ -224,7 +224,20 @@ class TrayApp:
                 self._start_stream(zone)
 
         threading.Thread(target=auto_reconnect, daemon=True).start()
-        self._icon.run()
+        self._icon.run(self._on_ready)
+
+    def _on_ready(self, icon) -> None:
+        icon.visible = True
+        if self._cfg["hint_shown"]:
+            return
+        # Windows hides new tray icons behind the ^ arrow; tell first-time users once.
+        icon.notify(
+            "win2sonos is running in the system tray. Can't see the icon? Click the ^ arrow "
+            "next to the clock. Left-click starts/stops streaming, right-click opens the menu.",
+            "win2sonos",
+        )
+        self._cfg["hint_shown"] = True
+        config.save(self._cfg)
 
 
 def main() -> None:

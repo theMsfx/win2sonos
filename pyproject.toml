@@ -1,6 +1,6 @@
 [project]
 name = "win2sonos"
-version = "1.4.0"
+version = "1.5.0"
 description = "Stream Windows system audio to Sonos/SYMFONISK speakers"
 requires-python = ">=3.11"
 dependencies = [
