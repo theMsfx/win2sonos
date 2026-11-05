@@ -40,6 +40,7 @@ pip install -e .[dev]
 ## Usage
 
 ```
+win2sonos --version                # show version
 win2sonos list                     # show speakers on the network
 win2sonos start --device Office    # stream (a name substring is enough)
 win2sonos debug-capture --seconds 10 --out test.wav   # capture test
