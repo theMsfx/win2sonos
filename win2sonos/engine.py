@@ -134,11 +134,12 @@ class Engine:
                 continue
             if self._server and self._encoder:
                 log.debug(
-                    "watchdog: transport=%s clients=%d enc_in=%d enc_out=%d",
+                    "watchdog: transport=%s clients=%d enc_in=%d enc_out=%d drops=%d",
                     state,
                     self._server.client_count,
                     self._encoder.bytes_in,
                     self._encoder.bytes_out,
+                    self._encoder.feed_drops,
                 )
             if state == "STOPPED":
                 if reattached:

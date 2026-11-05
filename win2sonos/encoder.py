@@ -22,7 +22,6 @@ class Encoder:
         sink: Callable[[bytes], None] | None = None,
     ) -> None:
         self.codec = codec
-        self.content_type = "audio/flac" if codec == "flac" else "audio/mpeg"
         out_args = (
             ["-f", "flac", "-compression_level", "0"]
             if codec == "flac"
@@ -107,7 +106,14 @@ class Encoder:
             self._sink(chunk)
 
     def stop(self) -> None:
-        self._feed_queue.put(None)
+        # Drain first: if the writer died, nothing empties the queue and a
+        # blocking put(None) on a full queue would hang shutdown forever.
+        while True:
+            try:
+                self._feed_queue.get_nowait()
+            except queue.Empty:
+                break
+        self._feed_queue.put_nowait(None)
         if self._write_thread:
             self._write_thread.join(timeout=2)
         if self._proc:

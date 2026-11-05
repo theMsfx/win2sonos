@@ -5,7 +5,6 @@ import logging
 import os
 import shutil
 import socket
-import subprocess
 import sys
 import urllib.request
 import zipfile
@@ -84,8 +83,3 @@ def firewall_hint(port: int) -> str:
         f'  netsh advfirewall firewall add rule name="win2sonos" '
         f"dir=in action=allow protocol=TCP localport={port}"
     )
-
-
-def ffmpeg_version(path: str) -> str:
-    out = subprocess.run([path, "-version"], capture_output=True, text=True, check=True)
-    return out.stdout.splitlines()[0]
