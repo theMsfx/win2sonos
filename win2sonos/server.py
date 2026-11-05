@@ -15,6 +15,7 @@ class StreamServer:
         self.content_type = content_type
         self.port = port
         self._clients: set[asyncio.Queue[bytes]] = set()
+        self.served = 0  # total connections ever; Sonos reconnects often, so count != health
         # FLAC clients need the stream header (fLaC + STREAMINFO); the encoder
         # emits it exactly once, so cache the first chunks and replay on connect.
         self._header = b""
@@ -44,6 +45,7 @@ class StreamServer:
 
     async def _handle_stream(self, request: web.Request) -> web.StreamResponse:
         log.info("server: client connected: %s", request.remote)
+        self.served += 1
         resp = web.StreamResponse(
             headers={
                 "Content-Type": self.content_type,

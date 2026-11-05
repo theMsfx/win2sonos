@@ -1,7 +1,8 @@
 """Streaming engine: capture -> encoder -> HTTP server -> Sonos, plus watchdog.
 
 Shared by CLI (`start`) and tray app. Events go through `on_event(kind, message)`:
-kind in {"started", "stopped", "error", "warning"}.
+kind in {"started", "stopped", "error", "warning", "progress"}; "progress" carries
+the ffmpeg first-run download percent as a string.
 """
 
 import asyncio
@@ -18,6 +19,9 @@ from .encoder import Encoder
 from .server import StreamServer
 
 log = logging.getLogger(__name__)
+
+# Sonos normally fetches within ~1-3 s; zero connections by then means it can't reach us.
+NO_CLIENT_TIMEOUT = 8
 
 
 class Engine:
@@ -55,7 +59,7 @@ class Engine:
             if self.zone:
                 raise RuntimeError("Engine is already running -- call stop() first.")
             pc_ip = util.get_lan_ip(zone.ip_address)
-            ffmpeg = util.find_ffmpeg()
+            ffmpeg = util.find_ffmpeg(progress=lambda pct: self.on_event("progress", str(pct)))
 
             self._stopping.clear()
             self._server = StreamServer(
@@ -72,8 +76,6 @@ class Engine:
                 asyncio.run_coroutine_threadsafe(self._server.start(), self._loop).result(
                     timeout=10
                 )
-                if not util.port_reachable(pc_ip, self.port):
-                    raise RuntimeError(util.firewall_hint(self.port))
                 self._encoder.start()
                 self._capture.start()
                 sn.play(zone, pc_ip, self.port, volume=volume, codec=self.codec)
@@ -90,7 +92,15 @@ class Engine:
                 self._muter.mute()
 
             threading.Thread(target=self._watchdog, daemon=True, name="watchdog").start()
+            threading.Thread(target=self._check_reachable, daemon=True, name="reach").start()
             self.on_event("started", zone.player_name)
+
+    def _check_reachable(self) -> None:
+        zone, server = self.zone, self._server
+        if self._stopping.wait(NO_CLIENT_TIMEOUT) or zone is not self.zone:
+            return
+        if server is not None and server.served == 0:
+            self.on_event("warning", util.firewall_hint(self.port))
 
     def stop(self) -> None:
         with self._lock:

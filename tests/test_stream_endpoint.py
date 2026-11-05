@@ -27,6 +27,14 @@ async def test_stream_headers_and_data(server):
             assert data == b"chunk1"
 
 
+async def test_served_counts_connections(server):
+    assert server.served == 0
+    async with ClientSession() as session:
+        async with session.get("http://127.0.0.1:18901/stream.flac"):
+            await asyncio.sleep(0.1)
+    assert server.served == 1
+
+
 async def test_multiple_clients(server):
     async with ClientSession() as s1, ClientSession() as s2:
         async with (

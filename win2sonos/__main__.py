@@ -1,5 +1,6 @@
 """win2sonos CLI: stream Windows system audio to Sonos/SYMFONISK."""
 
+import ctypes
 import logging
 import sys
 import time
@@ -7,9 +8,10 @@ import wave
 
 import typer
 
+from . import __version__, util
 from . import capture as cap
+from . import mute as mt
 from . import sonos as sn
-from . import __version__
 from .engine import Engine
 
 # Frozen console defaults to the legacy codepage (cp1252), which can't encode
@@ -28,13 +30,16 @@ def _version_callback(value: bool) -> None:
         raise typer.Exit()
 
 
-@app.callback()
+@app.callback(invoke_without_command=True)
 def _main(
+    ctx: typer.Context,
     version: bool = typer.Option(
         False, "--version", callback=_version_callback, is_eager=True, help="Show version and exit."
     ),
 ) -> None:
-    pass
+    """Without a command, starts the tray app (what a double-click from Explorer does)."""
+    if ctx.invoked_subcommand is None:
+        tray()
 
 
 def _setup_logging(verbose: bool) -> None:
@@ -106,6 +111,7 @@ def start(
         print("Codec must be flac or mp3.")
         raise typer.Exit(2)
 
+    mt.recover_stale()
     zone = sn.pick_device(device, ip)
     print(f"Target: {zone.player_name} ({zone.ip_address})")
 
@@ -115,18 +121,13 @@ def start(
             if mute:
                 print("Windows output muted (--no-mute to disable).")
         elif kind in ("warning", "error"):
-            print(message)
+            print(f"\n{message}")
 
     engine = Engine(
         codec=codec, bitrate=bitrate, port=port, buffer_ms=buffer_ms, mute=mute, on_event=on_event
     )
+    util.on_console_close(engine.stop)
     engine.start(zone, volume=volume)
-
-    deadline = time.time() + 5
-    while time.time() < deadline and (not engine._server or engine._server.client_count == 0):
-        time.sleep(0.2)
-    if not engine._server or engine._server.client_count == 0:
-        print("WARNING: Sonos hasn't pulled the stream after 5 s.")
 
     print("Commands: v <0-100> = volume, p = pause/resume, q = quit (or Ctrl+C)")
 
@@ -166,12 +167,46 @@ def start(
 
 @app.command("tray")
 def tray() -> None:
-    """Run as a tray icon: click a speaker to toggle streaming."""
+    """Run as a tray icon: click a speaker to toggle streaming (default with no command)."""
     _setup_logging(False)
     from .tray import main as tray_main
 
     tray_main()
 
 
+@app.command("firewall")
+def firewall(port: int = typer.Option(8901, "--port")) -> None:
+    """Allow win2sonos through the Windows firewall (asks for admin permission)."""
+    if util.open_firewall(port):
+        print(f"Firewall rule '{util.FIREWALL_RULE}' added for TCP port {port}.")
+    else:
+        print("Cancelled -- admin permission is needed to change the firewall.")
+        raise typer.Exit(1)
+
+
+def _launched_from_explorer() -> bool:
+    # A console owned only by this process means a double-click, not a terminal:
+    # the window would vanish before the user can read an error.
+    try:
+        procs = (ctypes.c_uint * 2)()
+        return ctypes.windll.kernel32.GetConsoleProcessList(procs, 2) <= 1
+    except (AttributeError, OSError):
+        return False
+
+
+def main() -> None:
+    """Entry point: user-facing errors as one readable line instead of a traceback."""
+    try:
+        app()
+    except (RuntimeError, OSError) as exc:
+        msg = str(exc)
+        if getattr(exc, "winerror", None) == 10048 or "10048" in msg:
+            msg = "Port already in use -- is win2sonos already running?"
+        print(f"\nError: {msg}", file=sys.stderr)
+        if _launched_from_explorer():
+            input("\nPress Enter to close...")
+        sys.exit(1)
+
+
 if __name__ == "__main__":
-    sys.exit(app())
+    main()

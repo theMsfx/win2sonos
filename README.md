@@ -4,6 +4,19 @@
 
 Streams your entire Windows system audio (browser, Spotify, games, everything) in real time to a Sonos or IKEA SYMFONISK speaker — a replacement for TuneBlade/SWYH.
 
+## Quick start
+
+1. **Download** `win2sonos.exe` from the [Releases page](https://github.com/theMsfx/Win2Sonos/releases). No installation, no Python needed.
+2. **Double-click** it. A speaker icon appears in the system tray (bottom right, maybe behind the `^` arrow).
+3. **Right-click** the icon → **Speaker** → pick your speaker. The icon turns green and your PC's sound now plays on the Sonos.
+4. Next time, a simple **left-click** on the icon toggles the stream on/off for your last speaker.
+
+On the very first start, the audio encoder (ffmpeg, ~90 MB) downloads once — a progress bar shows in the console window and the tray tooltip.
+
+> **"Windows protected your PC" warning?** The exe isn't code-signed, so Windows SmartScreen warns about it. Click **More info → Run anyway**.
+
+> **Windows Firewall prompt?** Click **Allow** (at least for *Private networks*) — the speaker has to connect to your PC.
+
 ## Support
 
 Does the stream run more reliably for you than your Wi-Fi connection to your neighbor? Then feel free to send a virtual coffee ⚡ down the line — 100% latency-free, guaranteed no silence-padding:
@@ -16,33 +29,43 @@ WASAPI loopback captures the default output device -> ffmpeg encodes live (FLAC,
 
 **Latency: 2–5 seconds.** Built for music and podcasts — not for video lip-sync.
 
-## Building the exe yourself
+## Tray App
+
+Starts when you double-click the exe (or run `win2sonos` / `win2sonos tray`).
+
+Icon colors: gray = off, green = streaming, yellow = connecting/downloading.
+
+- **Left-click** — start/stop streaming to the last-used speaker (or the only one, if you have just one).
+- **Right-click** — menu:
+  - **Speaker** — all discovered Sonos speakers; click one to stream to it, click the active one again to stop.
+  - **Refresh speakers** — search the network again.
+  - **Mute Windows** — silence the PC's own speakers while streaming (on by default).
+  - **Start with Windows** — launch automatically at login.
+  - **Add to Start menu** — creates a Start menu entry so you can find it again.
+  - **Allow through firewall...** — fixes the most common "no sound" cause (asks for admin permission).
+  - **Quit** — stops streaming, un-mutes Windows, exits.
+
+The last speaker is remembered and reconnected automatically on the next start. Closing the console window is safe: streaming stops and Windows is un-muted before the app exits.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| **Speaker shows "connected" but no sound / tray says "never fetched the stream"** | Firewall is blocking. Tray menu → **Allow through firewall...** (or run `win2sonos firewall`), then pick the speaker again. |
+| **"(no speakers found)"** | PC and speaker must be on the same network. Guest Wi-Fi, VPNs, and separate "IoT" networks block discovery. Disconnect the VPN, then **Refresh speakers**. |
+| **Windows is still muted** | Start win2sonos again — it restores the mute state left behind by a crash. Or un-mute in Windows sound settings. |
+| **Some apps aren't heard** | Apps using "exclusive mode" (some games/audio players) bypass the Windows mixer and can't be captured. Turn off exclusive mode in that app. |
+| **Sound is 2–5 s behind** | Normal for this method. Not suitable for video sync. |
+| **"Port already in use"** | win2sonos is already running — look for the icon in the tray. |
+
+## Command line
 
 ```
-python -m venv .venv && .venv\Scripts\activate
-pip install -e .[dev]
-pyinstaller --onefile --name win2sonos run.py
-```
-
-Result: `dist\win2sonos.exe`, ~35 MB, no Python needed on the target system. ffmpeg isn't bundled — it downloads automatically on the first `start` (see below).
-
-## Installation
-
-Prebuilt exe: `dist\win2sonos.exe` — no Python required. On the first `start`, ffmpeg is downloaded automatically (~90 MB, gyan.dev, checksum verified) into `%LOCALAPPDATA%\win2sonos\`.
-
-From source:
-
-```
-python -m venv .venv && .venv\Scripts\activate
-pip install -e .[dev]
-```
-
-## Usage
-
-```
+win2sonos                          # start the tray app (same as double-click)
 win2sonos --version                # show version
 win2sonos list                     # show speakers on the network
-win2sonos start --device Office    # stream (a name substring is enough)
+win2sonos start --device Office    # stream in the console (a name substring is enough)
+win2sonos firewall                 # allow through the Windows firewall (asks for admin)
 win2sonos debug-capture --seconds 10 --out test.wav   # capture test
 ```
 
@@ -63,27 +86,9 @@ Without `--device`/`--ip`: if exactly one speaker is found, it's used; with mult
 
 Runtime commands: `v <0-100>` = volume, `p` = pause/resume, `q` or Ctrl+C = quit (stops the speaker and restores Windows mute).
 
-## Tray App
-
-```
-win2sonos tray
-```
-
-Icon in the system tray (gray = off, green = streaming, yellow = connecting). Right-click opens the menu:
-
-- **Speaker** — submenu with all discovered Sonos devices; clicking one starts/switches the stream to it, clicking the active one again stops it.
-- **Refresh speakers** — re-run discovery.
-- **Mute Windows** — checkbox, controls `--mute` behavior.
-- **Start with Windows** — checkbox, sets/removes the autostart registry entry (`HKCU\...\Run`).
-- **Quit** — stops the stream, restores mute, closes the app.
-
-The most recently used speaker is remembered (`%LOCALAPPDATA%\win2sonos\config.json`) and automatically reconnected the next time the tray app starts.
-
-Uses the same engine as `start` — the console window stays visible on purpose (debuggability), no `--noconsole` build.
-
 ## Firewall
 
-The Sonos needs to reach the PC on the stream port. If a warning appears at startup, allow it in an **admin** console:
+The speaker connects to your PC on TCP port 8901. If it can't, win2sonos warns after a few seconds. Easiest fix: tray menu **Allow through firewall...** or `win2sonos firewall` — Windows shows an admin permission prompt; nothing changes without your OK. Manual equivalent in an admin console:
 
 ```
 netsh advfirewall firewall add rule name="win2sonos" dir=in action=allow protocol=TCP localport=8901
@@ -92,22 +97,31 @@ netsh advfirewall firewall add rule name="win2sonos" dir=in action=allow protoco
 ## Limitations & known issues
 
 - **Latency 2–5 s** — no video sync.
-- **Exclusive-mode apps** (some audio players/games) bypass the Windows mixer -> nothing to capture. Not fixable.
-- **Mute behavior:** if the process is hard-killed (Task Manager), Windows stays muted — unmute manually in Sound settings. `q`/Ctrl+C restores the state correctly.
+- **Exclusive-mode apps** bypass the Windows mixer -> nothing to capture. Not fixable.
+- **Mute after a crash:** if win2sonos is killed hard (Task Manager, crash), Windows stays muted until win2sonos starts again — it then restores the previous state automatically.
 - **Device switching:** capture automatically follows the default output device (brief glitch when switching).
 - **Sonos groups:** not actively supported; if the group coordinator plays the stream, Sonos distributes it to the group on its own.
 - Sonos may show a running but meaningless time display during the FLAC live stream — cosmetic.
-- If someone stops playback in the Sonos app, win2sonos attempts a single re-attach, then shuts itself down.
+- If someone stops playback in the Sonos app, win2sonos attempts a re-attach, then stops.
+
+## Building the exe yourself
+
+```
+python -m venv .venv && .venv\Scripts\activate
+pip install -e .[dev]
+pyinstaller --onefile --name win2sonos run.py
+```
+
+Result: `dist\win2sonos.exe`, ~35 MB. ffmpeg isn't bundled — it downloads on first use into `%LOCALAPPDATA%\win2sonos\` (checksum verified) unless `ffmpeg` is already on your PATH.
 
 ## Development
 
 ```
 pytest                          # tests
 ruff check . && ruff format .   # lint/format
-pyinstaller --onefile --name win2sonos run.py   # build exe (dist\win2sonos.exe)
 ```
 
-Structure: `capture.py` (WASAPI loopback + silence pacer), `encoder.py` (ffmpeg), `server.py` (aiohttp `/stream.flac`), `sonos.py` (soco), `mute.py` (pycaw), `buffer.py` (ring buffer), `util.py` (LAN IP, ffmpeg locator), `engine.py` (capture->encoder->server->Sonos pipeline, used by CLI and tray), `tray.py` (pystray), `config.py`/`autostart.py` (tray settings, registry autostart).
+Structure: `capture.py` (WASAPI loopback + silence pacer), `encoder.py` (ffmpeg), `server.py` (aiohttp `/stream.flac`), `sonos.py` (soco), `mute.py` (pycaw + crash recovery), `buffer.py` (ring buffer), `util.py` (LAN IP, ffmpeg download, firewall fix, console-close hook), `engine.py` (capture->encoder->server->Sonos pipeline, used by CLI and tray), `tray.py` (pystray), `config.py` (tray settings), `autostart.py` (autostart + Start menu).
 
 ## License
 
