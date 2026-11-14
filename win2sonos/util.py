@@ -82,7 +82,8 @@ def download_ffmpeg(progress: Progress | None = None) -> str:
     finally:
         print()
     expected = urllib.request.urlopen(FFMPEG_ZIP_URL + ".sha256").read().decode().split()[0]
-    actual = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+    with open(zip_path, "rb") as f:  # streamed: don't hold the ~90 MB zip in RAM
+        actual = hashlib.file_digest(f, "sha256").hexdigest()
     if actual.lower() != expected.lower():
         zip_path.unlink()
         raise RuntimeError(f"ffmpeg download: checksum mismatch ({actual} != {expected})")

@@ -7,7 +7,20 @@ from aiohttp import web
 
 log = logging.getLogger(__name__)
 
-MAX_CLIENT_QUEUE = 256  # chunks (~1 MB); drop oldest to cap latency
+MAX_CLIENT_QUEUE = 256  # chunks (one encoder frame each, ~6 s); drop oldest to cap latency
+
+
+def flac_header_len(buf: bytes) -> int | None:
+    """Length of 'fLaC' + all metadata blocks; None while incomplete, 0 if not FLAC."""
+    if not b"fLaC".startswith(buf[:4]):
+        return 0
+    pos = 4
+    while len(buf) >= pos + 4:
+        last = buf[pos] & 0x80
+        pos += 4 + int.from_bytes(buf[pos + 1 : pos + 4], "big")
+        if last:
+            return pos if len(buf) >= pos else None
+    return None
 
 
 class StreamServer:
@@ -17,9 +30,9 @@ class StreamServer:
         self._clients: set[asyncio.Queue[bytes]] = set()
         self.served = 0  # total connections ever; Sonos reconnects often, so count != health
         # FLAC clients need the stream header (fLaC + STREAMINFO); the encoder
-        # emits it exactly once, so cache the first chunks and replay on connect.
+        # emits it exactly once, so cache exactly those bytes and replay on connect.
         self._header = b""
-        self._header_size = 8192 if content_type == "audio/flac" else 0
+        self._header_pending = content_type == "audio/flac"
         self._loop: asyncio.AbstractEventLoop | None = None
         self._runner: web.AppRunner | None = None
 
@@ -33,8 +46,12 @@ class StreamServer:
             self._loop.call_soon_threadsafe(self._fanout, chunk)
 
     def _fanout(self, chunk: bytes) -> None:
-        if len(self._header) < self._header_size:
+        if self._header_pending:
             self._header += chunk
+            n = flac_header_len(self._header)
+            if n is not None:
+                self._header = self._header[:n]
+                self._header_pending = False
         for q in self._clients:
             if q.qsize() >= MAX_CLIENT_QUEUE:
                 try:

@@ -41,6 +41,8 @@ class Encoder:
             "-i",
             "pipe:0",
             *out_args,
+            "-flush_packets",  # emit each frame at once instead of filling a 32 KB buffer
+            "1",
             "pipe:1",
         ]
         self._sink = sink or (lambda _: None)
@@ -99,7 +101,9 @@ class Encoder:
     def _read_loop(self) -> None:
         assert self._proc and self._proc.stdout
         while True:
-            chunk = self._proc.stdout.read(4096)
+            # read1 returns what's available; read(n) waits for n bytes, which
+            # stalls the stream for seconds when silence compresses to almost nothing.
+            chunk = self._proc.stdout.read1(65536)
             if not chunk:
                 break
             self.bytes_out += len(chunk)

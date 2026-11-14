@@ -3,7 +3,7 @@ import asyncio
 import pytest
 from aiohttp import ClientSession
 
-from win2sonos.server import StreamServer
+from win2sonos.server import StreamServer, flac_header_len
 
 
 @pytest.fixture
@@ -33,6 +33,29 @@ async def test_served_counts_connections(server):
         async with session.get("http://127.0.0.1:18901/stream.flac"):
             await asyncio.sleep(0.1)
     assert server.served == 1
+
+
+def test_flac_header_len():
+    streaminfo = b"\x00\x00\x00\x22" + bytes(34)
+    last_block = b"\x84\x00\x00\x03abc"
+    header = b"fLaC" + streaminfo + last_block
+    assert flac_header_len(header + b"FRAMEDATA") == len(header)
+    assert flac_header_len(header[:-1]) is None
+    assert flac_header_len(b"fL") is None
+    assert flac_header_len(b"\xff\xfbmp3") == 0
+
+
+async def test_late_client_gets_header_only_not_stale_audio(server):
+    header = b"fLaC" + b"\x80\x00\x00\x02hi"
+    server.push(header[:5])  # header split across chunks
+    server.push(header[5:] + b"OLD1")
+    server.push(b"OLD2")
+    await asyncio.sleep(0.1)
+    async with ClientSession() as session:
+        async with session.get("http://127.0.0.1:18901/stream.flac") as resp:
+            await asyncio.sleep(0.1)
+            server.push(b"NEW")
+            assert await resp.content.readexactly(len(header) + 3) == header + b"NEW"
 
 
 async def test_multiple_clients(server):
