@@ -4,6 +4,13 @@
 
 Streams your entire Windows system audio (browser, Spotify, games, everything) in real time to a Sonos or IKEA SYMFONISK speaker — a replacement for TuneBlade/SWYH.
 
+- **One click:** tray icon, left-click toggles streaming to your last speaker.
+- **Lossless:** FLAC by default, MP3 as a fallback for weak Wi-Fi.
+- **Polite:** mutes the PC's own speakers while streaming and restores them afterwards, even after a crash.
+- **Self-contained:** a single `.exe`; the audio encoder (ffmpeg) is fetched automatically on first run.
+
+**Requirements:** Windows 10/11, a Sonos or SYMFONISK speaker on the same network. Python 3.11+ is only needed to run from source or build the exe.
+
 ## Quick start
 
 1. **Download** `win2sonos.exe` from the [Releases page](https://github.com/theMsfx/Win2Sonos/releases). No installation, no Python needed.
@@ -19,9 +26,13 @@ On the very first start, the audio encoder (ffmpeg, ~90 MB) downloads once — a
 
 ## Support
 
-Does the stream run more reliably for you than your Wi-Fi connection to your neighbor? Then feel free to send a virtual coffee ⚡ down the line — 100% latency-free, guaranteed no silence-padding:
+win2sonos is free, open source and built in spare time, fueled by coffee ☕ and the dream of never buying another smart speaker just to hear the PC in the kitchen.
+
+If it saved you a cable, a subscription or a few nerves, a tip keeps the bits flowing — delivered with 0 ms latency and zero silence-padding:
 
 ☕ [buymeacoffee.com/themsfx](https://buymeacoffee.com/themsfx) · 💛 [ko-fi.com/themsfx](https://ko-fi.com/themsfx)
+
+A ⭐ on GitHub is free and works nearly as well.
 
 ## How it works
 
@@ -104,15 +115,35 @@ netsh advfirewall firewall add rule name="win2sonos" dir=in action=allow protoco
 - Sonos may show a running but meaningless time display during the FLAC live stream — cosmetic.
 - If someone stops playback in the Sonos app, win2sonos attempts a re-attach, then stops.
 
-## Building the exe yourself
+## Running from source
+
+Needs Python 3.11 or newer and Git.
 
 ```
-python -m venv .venv && .venv\Scripts\activate
+git clone https://github.com/theMsfx/Win2Sonos.git
+cd Win2Sonos
+python -m venv .venv
+.venv\Scripts\activate
+pip install -e .
+win2sonos                # tray app (or: python -m win2sonos)
+```
+
+## Building the exe yourself
+
+Needs Python 3.11 or newer. Run in the project folder:
+
+```
+python -m venv .venv
+.venv\Scripts\activate
 pip install -e .[dev]
 pyinstaller --onefile --name win2sonos run.py
 ```
 
-Result: `dist\win2sonos.exe`, ~35 MB. ffmpeg isn't bundled — it downloads on first use into `%LOCALAPPDATA%\win2sonos\` (checksum verified) unless `ffmpeg` is already on your PATH.
+- **Result:** `dist\win2sonos.exe` (~35 MB, single file, no console flags needed).
+- **Check it:** `dist\win2sonos.exe --version`
+- **ffmpeg isn't bundled:** it downloads on first use into `%LOCALAPPDATA%\win2sonos\` (checksum verified) unless `ffmpeg` is already on your PATH.
+- **Clean rebuild:** delete `build\`, `dist\` and the generated `win2sonos.spec` first.
+- **Antivirus false positives** are common with unsigned PyInstaller exes; building it yourself is the way to verify what you run.
 
 ## Development
 

@@ -4,6 +4,13 @@
 
 Streamt das komplette Windows-System-Audio (Browser, Spotify, Spiele, alles) in Echtzeit auf einen Sonos- oder IKEA-SYMFONISK-Speaker — Ersatz für TuneBlade/SWYH.
 
+- **Ein Klick:** Tray-Symbol, Linksklick schaltet den Stream zum zuletzt genutzten Lautsprecher um.
+- **Verlustfrei:** standardmäßig FLAC, MP3 als Ausweichlösung bei schwachem WLAN.
+- **Rücksichtsvoll:** schaltet die PC-Lautsprecher während des Streamings stumm und danach wieder laut — auch nach einem Absturz.
+- **Eigenständig:** eine einzelne `.exe`; der Audio-Encoder (ffmpeg) wird beim ersten Start automatisch geladen.
+
+**Voraussetzungen:** Windows 10/11 und ein Sonos- oder SYMFONISK-Lautsprecher im selben Netzwerk. Python 3.11+ braucht man nur zum Ausführen aus dem Quellcode oder zum Bauen der exe.
+
 ## Schnellstart
 
 1. **Herunterladen:** `win2sonos.exe` von der [Releases-Seite](https://github.com/theMsfx/Win2Sonos/releases). Keine Installation, kein Python nötig.
@@ -19,9 +26,13 @@ Beim allerersten Start wird einmalig der Audio-Encoder (ffmpeg, ~90 MB) herunter
 
 ## Unterstützung
 
-Läuft der Stream bei dir stabiler als deine WLAN-Verbindung zum Nachbarn? Dann darf gerne ein virtueller Kaffee ⚡ durch die Leitung fließen — dann aber 100 % latenzfrei, garantiert ohne Silence-Padding:
+win2sonos ist kostenlos, Open Source und entsteht in der Freizeit — angetrieben von Kaffee ☕ und dem Traum, nie wieder einen Smart Speaker zu kaufen, nur um den PC in der Küche zu hören.
+
+Wenn dir das Tool ein Kabel, ein Abo oder ein paar Nerven gespart hat, hält ein Trinkgeld die Bits am Fließen — geliefert mit 0 ms Latenz und garantiert ohne Silence-Padding:
 
 ☕ [buymeacoffee.com/themsfx](https://buymeacoffee.com/themsfx) · 💛 [ko-fi.com/themsfx](https://ko-fi.com/themsfx)
+
+Ein ⭐ auf GitHub ist gratis und wirkt fast genauso gut.
 
 ## Funktionsweise
 
@@ -104,15 +115,35 @@ netsh advfirewall firewall add rule name="win2sonos" dir=in action=allow protoco
 - Sonos zeigt beim FLAC-Livestream eine sinnlose Laufzeit an — kosmetisch.
 - Stoppt jemand die Wiedergabe in der Sonos-App, versucht win2sonos ein Re-Attach und stoppt danach.
 
-## Exe selbst bauen
+## Aus dem Quellcode starten
+
+Benötigt Python 3.11 oder neuer und Git.
 
 ```
-python -m venv .venv && .venv\Scripts\activate
+git clone https://github.com/theMsfx/Win2Sonos.git
+cd Win2Sonos
+python -m venv .venv
+.venv\Scripts\activate
+pip install -e .
+win2sonos                # Tray-App (oder: python -m win2sonos)
+```
+
+## Exe selbst bauen
+
+Benötigt Python 3.11 oder neuer. Im Projektordner ausführen:
+
+```
+python -m venv .venv
+.venv\Scripts\activate
 pip install -e .[dev]
 pyinstaller --onefile --name win2sonos run.py
 ```
 
-Ergebnis: `dist\win2sonos.exe`, ~35 MB. ffmpeg ist nicht eingebettet — es wird bei der ersten Nutzung nach `%LOCALAPPDATA%\win2sonos\` geladen (Checksumme geprüft), sofern `ffmpeg` nicht schon im PATH liegt.
+- **Ergebnis:** `dist\win2sonos.exe` (~35 MB, einzelne Datei, keine Konsolen-Optionen nötig).
+- **Prüfen:** `dist\win2sonos.exe --version`
+- **ffmpeg ist nicht eingebettet:** es wird bei der ersten Nutzung nach `%LOCALAPPDATA%\win2sonos\` geladen (Checksumme geprüft), sofern `ffmpeg` nicht schon im PATH liegt.
+- **Sauberer Neubau:** vorher `build\`, `dist\` und die erzeugte `win2sonos.spec` löschen.
+- **Virenscanner-Fehlalarme** sind bei unsignierten PyInstaller-Exes häufig; wer selbst baut, weiß genau, was er ausführt.
 
 ## Entwicklung
 
