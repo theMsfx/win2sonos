@@ -7,7 +7,7 @@ from pathlib import Path
 
 log = logging.getLogger(__name__)
 
-DEFAULTS = {"last_device": None, "mute": True, "autostart": False, "hint_shown": False}
+DEFAULTS = {"last_device": None, "mute": True, "hint_shown": False}
 
 
 def _path() -> Path:

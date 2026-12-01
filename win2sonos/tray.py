@@ -142,8 +142,7 @@ class TrayApp:
         return toggle
 
     def _start_stream(self, zone: soco.SoCo) -> None:
-        # Claim the lock before spawning: a check-then-set inside the worker
-        # let two quick clicks both start a stream.
+        # Acquire before spawning, or two quick clicks both start a stream.
         if not self._busy.acquire(blocking=False):
             return
 
@@ -230,7 +229,7 @@ class TrayApp:
         icon.visible = True
         if self._cfg["hint_shown"]:
             return
-        # Windows hides new tray icons behind the ^ arrow; tell first-time users once.
+        # Windows hides new tray icons behind the ^ arrow.
         icon.notify(
             "win2sonos is running in the system tray. Can't see the icon? Click the ^ arrow "
             "next to the clock. Left-click starts/stops streaming, right-click opens the menu.",

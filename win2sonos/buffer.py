@@ -1,9 +1,6 @@
 """Thread-safe byte ring buffer: overflow drops oldest, underrun yields silence.
 
-Backed by a deque of chunks rather than a flat bytearray: write()/read() only
-ever copy or trim at the chunk boundary (bounded by a single ~block-sized
-chunk), not the whole remaining buffer -- O(1) amortized instead of O(n) per
-call on every 10ms pace tick.
+A deque of chunks (not one bytearray) keeps write()/read() O(1) amortized.
 """
 
 import threading
@@ -42,12 +39,7 @@ class RingBuffer:
         return self.read_with_shortfall(n, timeout)[0]
 
     def read_with_shortfall(self, n: int, timeout: float | None = None) -> tuple[bytes, int]:
-        """Like read(), but also reports how many bytes were silence-padded.
-
-        Single lock acquisition -- avoids the TOCTOU of checking len() then
-        calling read() separately, which can report a shortfall that's
-        already stale by the time read() actually runs.
-        """
+        """Like read(), but also reports how many bytes were silence-padded (one lock hold)."""
         with self._lock:
             if timeout:
                 self._data.wait_for(lambda: self._len >= n, timeout=timeout)

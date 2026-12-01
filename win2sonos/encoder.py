@@ -8,8 +8,7 @@ from collections.abc import Callable
 
 log = logging.getLogger(__name__)
 
-# ~500ms of 10ms blocks. Bounds memory if ffmpeg stalls; feed() must never
-# block the real-time capture pacer thread that calls it.
+# ~500 ms of 10 ms blocks; bounds memory if ffmpeg stalls.
 FEED_QUEUE_SIZE = 50
 
 
@@ -72,8 +71,7 @@ class Encoder:
         self._write_thread.start()
 
     def feed(self, pcm: bytes) -> None:
-        """Queue PCM for the writer thread. Never blocks -- drops oldest on overflow
-        so a stalled ffmpeg can't freeze the real-time capture pacer that calls this."""
+        """Queue PCM for the writer. Never blocks: drops oldest on overflow."""
         try:
             self._feed_queue.put_nowait(pcm)
         except queue.Full:
@@ -101,8 +99,7 @@ class Encoder:
     def _read_loop(self) -> None:
         assert self._proc and self._proc.stdout
         while True:
-            # read1 returns what's available; read(n) waits for n bytes, which
-            # stalls the stream for seconds when silence compresses to almost nothing.
+            # read1, not read(n): n bytes of silent FLAC take seconds to arrive.
             chunk = self._proc.stdout.read1(65536)
             if not chunk:
                 break
@@ -110,8 +107,7 @@ class Encoder:
             self._sink(chunk)
 
     def stop(self) -> None:
-        # Drain first: if the writer died, nothing empties the queue and a
-        # blocking put(None) on a full queue would hang shutdown forever.
+        # Drain first: with a dead writer a full queue would block put(None) forever.
         while True:
             try:
                 self._feed_queue.get_nowait()

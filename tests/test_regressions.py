@@ -27,7 +27,6 @@ def test_config_load_merges_defaults_for_partial_file(tmp_path, monkeypatch):
     cfg = config.load()
     assert cfg["last_device"] == "Office"
     assert cfg["mute"] is True
-    assert cfg["autostart"] is False
 
 
 def test_config_load_rejects_non_dict(tmp_path, monkeypatch):

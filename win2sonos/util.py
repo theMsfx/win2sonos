@@ -54,10 +54,9 @@ def find_ffmpeg(progress: Progress | None = None) -> str:
 
 
 def download_ffmpeg(progress: Progress | None = None) -> str:
-    """Download gyan.dev release-essentials build, verify sha256, extract ffmpeg.exe.
+    """Download the gyan.dev essentials build, verify sha256, extract ffmpeg.exe.
 
-    Shows a console progress bar; `progress` (if given) gets percent updates in
-    5% steps, e.g. for a tray tooltip.
+    Prints a console progress bar; `progress` gets percent updates in 5% steps.
     """
     dest = app_dir() / "ffmpeg.exe"
     zip_path = app_dir() / "ffmpeg.zip"
@@ -106,9 +105,8 @@ def firewall_hint(port: int) -> str:
 
 
 def open_firewall(port: int) -> bool:
-    """Add an inbound allow rule via netsh, elevated through the Windows UAC prompt.
+    """Add an inbound allow rule via netsh, elevated by a UAC prompt (the user's consent).
 
-    The UAC dialog is the user's explicit consent; nothing runs elevated without it.
     Returns True if the elevated process was launched (user clicked Yes).
     """
     args = (
@@ -124,11 +122,7 @@ _console_handlers: list = []  # keep ctypes callbacks alive
 
 
 def on_console_close(cleanup: Callable[[], None]) -> None:
-    """Run `cleanup` when the console window is closed (X button), logoff, or shutdown.
-
-    Windows gives ~5 s for this before killing the process -- enough to unmute
-    Windows and stop the speaker. Ctrl+C is left to Python's KeyboardInterrupt.
-    """
+    """Run `cleanup` on console close, logoff or shutdown (Windows allows ~5 s)."""
     handler_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_uint)
 
     def handler(event: int) -> bool:
